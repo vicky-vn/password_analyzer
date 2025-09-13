@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Password Security Analyzer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 3em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        .analyzer-section, .generator-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .section-title {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        input[type="password"], input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            font-size: 1em;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #ff6b6b, #ee5a52);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(45deg, #4ecdc4, #44a08d);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .result-section {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 30px;
+            min-height: 200px;
+        }
+
+        .strength-meter {
+            width: 100%;
+            height: 20px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 15px 0;
+        }
+
+        .strength-fill {
+            height: 100%;
+            transition: all 0.5s ease;
+            border-radius: 10px;
+        }
+
+        .strength-very-weak { background: linear-gradient(90deg, #ff4757, #ff3838); }
+        .strength-weak { background: linear-gradient(90deg, #ff6b6b, #ee5a52); }
+        .strength-medium { background: linear-gradient(90deg, #ffa502, #ff9500); }
+        .strength-strong { background: linear-gradient(90deg, #26de81, #20bf6b); }
+        .strength-very-strong { background: linear-gradient(90deg, #0be881, #00d2d3); }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            opacity: 0.9;
+        }
+
+        .vulnerability-list {
+            background: rgba(255, 87, 87, 0.2);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            border-left: 4px solid #ff5757;
+        }
+
+        .vulnerability-item {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .vulnerability-item:last-child {
+            border-bottom: none;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .info-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 10px;
+        }
+
+        .breach-warning {
+            background: rgba(255, 59, 48, 0.2);
+            border: 2px solid #ff3b30;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+            animation: pulse 2s infinite;
+        }
+
+        .breach-safe {
+            background: rgba(52, 199, 89, 0.2);
+            border: 2px solid #34c759;
+            border-radius: 10px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.8; }
+            100% { opacity: 1; }
+        }
+
+        .chart-container {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            opacity: 0.7;
+        }
+
+        .spinner {
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 3px solid #fff;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .generated-password {
+            background: rgba(255, 255, 255, 0.9);
+            color: #333;
+            padding: 15px;
+            border-radius: 10px;
+            font-family: 'Courier New', monospace;
+            font-size: 1.2em;
+            word-break: break-all;
+            margin: 15px 0;
+            cursor: pointer;
+        }
+
+        .copy-notification {
+            background: #34c759;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            transform: translateX(300px);
+            transition: transform 0.3s ease;
+        }
+
+        .copy-notification.show {
+            transform: translateX(0);
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .info-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>🔐 Password Security Analyzer</h1>
+            <p>Analyze password strength, check for breaches, and generate secure passwords</p>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="main-grid">
+            <!-- Password Analyzer -->
+            <div class="analyzer-section">
+                <h2 class="section-title">🔍 Analyze Password</h2>
+                <div class="input-group">
+                    <label for="password-input">Enter Password:</label>
+                    <input type="password" id="password-input" placeholder="Enter password to analyze">
+                </div>
+                <button class="btn btn-primary" onclick="analyzePassword()">Analyze Security</button>
+            </div>
+
+            <!-- Password Generator -->
+            <div class="generator-section">
+                <h2 class="section-title">🎲 Generate Password</h2>
+                <div class="input-group">
+                    <label for="length-input">Length:</label>
+                    <input type="number" id="length-input" value="16" min="8" max="64">
+                </div>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="symbols-checkbox" checked>
+                    <label for="symbols-checkbox">Include Special Characters</label>
+                </div>
+                <button class="btn btn-secondary" onclick="generatePassword()">Generate Secure Password</button>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="result-section" id="results-section" style="display: none;">
+            <h2 class="section-title">📊 Analysis Results</h2>
+            <div id="results-content">
+                <!-- Results will be populated here -->
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number" id="total-analyses">0</div>
+                <div class="stat-label">Total Analyses</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="avg-score">0</div>
+                <div class="stat-label">Average Score</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="breached-count">0</div>
+                <div class="stat-label">Breached Passwords</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="strong-passwords">0</div>
+                <div class="stat-label">Strong Passwords</div>
+            </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="chart-container">
+            <h2 class="section-title">📈 Security Distribution</h2>
+            <canvas id="distributionChart" width="400" height="200"></canvas>
+        </div>
+    </div>
+
+    <!-- Copy Notification -->
+    <div class="copy-notification" id="copy-notification">
+        Password copied to clipboard!
+    </div>
+
+    <script>
+        // Socket.IO connection
+        const socket = io();
+        
+        // Chart instance
+        let distributionChart;
+        
+        // Initialize chart
+        function initChart() {
+            const ctx = document.getElementById('distributionChart').getContext('2d');
+            distributionChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Very Weak', 'Weak', 'Medium', 'Strong', 'Very Strong'],
+                    datasets: [{
+                        data: [0, 0, 0, 0, 0],
+                        backgroundColor: [
+                            '#ff4757',
+                            '#ff6b6b', 
+                            '#ffa502',
+                            '#26de81',
+                            '#0be881'
+                        ],
+                        borderWidth: 2,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: '#fff',
+                                font: {
+                                    size: 14
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Analyze password function
+        async function analyzePassword() {
+            const password = document.getElementById('password-input').value;
+            
+            if (!password) {
+                alert('Please enter a password to analyze');
+                return;
+            }
+
+            showLoading();
+
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ password: password })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    displayResults(result);
+                    updateStats();
+                } else {
+                    throw new Error(result.error || 'Analysis failed');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error analyzing password: ' + error.message);
+            }
+        }
+
+        // Generate password function
+        async function generatePassword() {
+            const length = parseInt(document.getElementById('length-input').value);
+            const includeSymbols = document.getElementById('symbols-checkbox').checked;
+
+            try {
+                const response = await fetch('/api/generate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        length: length,
+                        include_symbols: includeSymbols 
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (response.ok) {
+                    displayGeneratedPassword(result);
+                } else {
+                    throw new Error(result.error || 'Generation failed');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                alert('Error generating password: ' + error.message);
+            }
+        }
+
+        // Display analysis results
+        function displayResults(result) {
+            const resultsSection = document.getElementById('results-section');
+            const resultsContent = document.getElementById('results-content');
+            
+            const strengthClass = `strength-${result.security_level.toLowerCase().replace(' ', '-')}`;
+            const strengthWidth = result.strength_score;
+            
+            let vulnerabilitiesHtml = '';
+            if (result.vulnerabilities && result.vulnerabilities.length > 0) {
+                vulnerabilitiesHtml = `
+                    <div class="vulnerability-list">
+                        <h4>⚠️ Security Issues:</h4>
+                        ${result.vulnerabilities.map(vuln => `<div class="vulnerability-item">• ${vuln}</div>`).join('')}
+                    </div>
+                `;
+            }
+
+            let breachHtml = '';
+            if (result.breach_count > 0) {
+                breachHtml = `
+                    <div class="breach-warning">
+                        <h4>🚨 SECURITY ALERT</h4>
+                        <p>${result.breach_status}</p>
+                        <p><strong>This password has been compromised and should not be used!</strong></p>
+                    </div>
+                `;
+            } else if (result.breach_count === 0) {
+                breachHtml = `
+                    <div class="breach-safe">
+                        <h4>✅ BREACH CHECK</h4>
+                        <p>${result.breach_status}</p>
+                    </div>
+                `;
+            }
+
+            resultsContent.innerHTML = `
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h3>Security Level: ${result.security_level}</h3>
+                    <div class="strength-meter">
+                        <div class="strength-fill ${strengthClass}" style="width: ${strengthWidth}%"></div>
+                    </div>
+                    <p>Score: ${result.strength_score}/100</p>
+                </div>
+
+                ${breachHtml}
+                ${vulnerabilitiesHtml}
+
+                <div class="info-grid">
+                    <div class="info-item">
+                        <h4>🔢 Entropy</h4>
+                        <p>${result.entropy} bits</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>⏱️ Crack Time</h4>
+                        <p>${result.crack_time}</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>📊 Analysis Time</h4>
+                        <p>${result.analysis_time}s</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>🕒 Analyzed</h4>
+                        <p>${new Date(result.timestamp).toLocaleString()}</p>
+                    </div>
+                </div>
+            `;
+
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Display generated password
+        function displayGeneratedPassword(result) {
+            const resultsSection = document.getElementById('results-section');
+            const resultsContent = document.getElementById('results-content');
+            
+            const strengthClass = `strength-${result.security_level.toLowerCase().replace(' ', '-')}`;
+            
+            resultsContent.innerHTML = `
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h3>🎲 Generated Password</h3>
+                    <div class="generated-password" onclick="copyToClipboard('${result.password}')" title="Click to copy">
+                        ${result.password}
+                    </div>
+                    <p style="font-size: 0.9em; opacity: 0.8;">Click the password to copy it</p>
+                </div>
+
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h4>Security Level: ${result.security_level}</h4>
+                    <div class="strength-meter">
+                        <div class="strength-fill ${strengthClass}" style="width: ${result.strength_score}%"></div>
+                    </div>
+                    <p>Score: ${result.strength_score}/100</p>
+                </div>
+
+                <div class="info-grid">
+                    <div class="info-item">
+                        <h4>🔢 Entropy</h4>
+                        <p>${result.entropy} bits</p>
+                    </div>
+                    <div class="info-item">
+                        <h4>⏱️ Crack Time</h4>
+                        <p>${result.crack_time}</p>
+                    </div>
+                </div>
+            `;
+
+            resultsSection.style.display = 'block';
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Show loading
+        function showLoading() {
+            const resultsSection = document.getElementById('results-section');
+            const resultsContent = document.getElementById('results-content');
+            
+            resultsContent.innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Analyzing password security...</p>
+                    <p style="font-size: 0.9em; opacity: 0.7;">Checking against breach databases...</p>
+                </div>
+            `;
+            
+            resultsSection.style.display = 'block';
+        }
+
+        // Update statistics
+        async function updateStats() {
+            try {
+                const response = await fetch('/api/stats');
+                const stats = await response.json();
+                
+                document.getElementById('total-analyses').textContent = stats.total_analyses;
+                document.getElementById('avg-score').textContent = stats.average_score;
+                document.getElementById('breached-count').textContent = stats.breached_passwords;
+                document.getElementById('strong-passwords').textContent = 
+                    stats.distribution.strong + stats.distribution.very_strong;
+                
+                // Update chart
+                distributionChart.data.datasets[0].data = [
+                    stats.distribution.very_weak,
+                    stats.distribution.weak,
+                    stats.distribution.medium,
+                    stats.distribution.strong,
+                    stats.distribution.very_strong
+                ];
+                distributionChart.update();
+                
+            } catch (error) {
+                console.error('Error updating stats:', error);
+            }
+        }
+
+        // Copy to clipboard
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(function() {
+                showCopyNotification();
+            }).catch(function(err) {
+                console.error('Could not copy text: ', err);
+                // Fallback for older browsers
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                document.body.appendChild(textArea);
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+                showCopyNotification();
+            });
+        }
+
+        // Show copy notification
+        function showCopyNotification() {
+            const notification = document.getElementById('copy-notification');
+            notification.classList.add('show');
+            setTimeout(() => {
+                notification.classList.remove('show');
+            }, 2000);
+        }
+
+        // Enter key support
+        document.getElementById('password-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                analyzePassword();
+            }
+        });
+
+        // Socket event handlers
+        socket.on('connect', function() {
+            console.log('Connected to Password Analyzer server');
+        });
+
+        socket.on('new_analysis', function(data) {
+            console.log('New analysis completed:', data);
+            updateStats();
+        });
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initChart();
+            updateStats();
+        });
+    </script>
+</body>
+</html>
